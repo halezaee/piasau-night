@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Malam di Piasau · Piasau Night</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;font-family:"Trebuchet MS",Verdana,sans-serif;color:#ddd;touch-action:none;overscroll-behavior:none}
+  canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+  #static{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;opacity:.06;mix-blend-mode:screen}
+  #vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(0,0,0,.85) 100%)}
+  #red{position:fixed;inset:0;pointer-events:none;background:#600;opacity:0;mix-blend-mode:multiply}
+  #fade{position:fixed;inset:0;pointer-events:none;background:#000;opacity:1;transition:opacity 1.2s}
+  .screen{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4vh 6vw;background:rgba(0,0,0,.82);z-index:20;overflow:auto}
+  .screen.on{display:flex}
+  h1{font-family:Georgia,"Times New Roman",serif;font-weight:normal;letter-spacing:.12em;margin:.2em 0;font-size:clamp(28px,7vmin,64px);color:#e8e2d2;text-shadow:0 0 18px #a00,0 0 2px #000}
+  .tag{max-width:640px;opacity:.85;font-size:clamp(13px,2.6vmin,18px);line-height:1.4}
+  .legend{max-width:640px;font-style:italic;opacity:.6;font-size:clamp(11px,2.2vmin,15px);margin:.6em 0}
+  .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:10px 0}
+  button{font:inherit;background:#1a1414;color:#eee;border:1px solid #6a2a2a;padding:12px 26px;font-size:clamp(14px,3vmin,20px);letter-spacing:.15em;border-radius:4px;cursor:pointer}
+  button.sel{background:#6a1a1a;border-color:#c55}
+  button.big{padding:14px 48px;font-size:clamp(18px,4vmin,26px);background:#3a0e0e}
+  .small{font-size:clamp(10px,2vmin,13px);opacity:.55;max-width:700px;line-height:1.4}
+  .how{font-size:clamp(11px,2.3vmin,15px);opacity:.8;max-width:680px;line-height:1.5}
+  #hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:5}
+  #pages{position:absolute;top:max(12px,env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));font-size:clamp(16px,3.4vmin,24px);letter-spacing:.1em;color:#e8e2d2;text-shadow:0 0 6px #000}
+  .bar{position:absolute;left:max(16px,env(safe-area-inset-left));width:120px;height:6px;background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden}
+  .bar i{display:block;height:100%;width:100%;background:#d8c87a}
+  #batt{top:calc(max(12px,env(safe-area-inset-top)) + 34px)} #stam{top:calc(max(12px,env(safe-area-inset-top)) + 46px)} #stam i{background:#8ab0d8}
+  #toast{position:absolute;top:18%;width:100%;text-align:center;font-size:clamp(15px,3.2vmin,22px);letter-spacing:.12em;opacity:0;transition:opacity .6s;text-shadow:0 0 8px #000}
+  #note{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-2deg);width:min(64vmin,420px);padding:22px 26px;background:#e4ddca;color:#1a1410;font-family:"Comic Sans MS","Bradley Hand",cursive;font-size:clamp(16px,3.6vmin,26px);line-height:1.35;box-shadow:0 0 40px #000;opacity:0;transition:opacity .5s;text-align:center}
+  #note small{display:block;font-family:Verdana,sans-serif;font-size:.5em;opacity:.6;margin-top:10px;letter-spacing:.1em}
+  #fps{position:absolute;right:8px;bottom:6px;font-size:11px;opacity:.5;display:none}
+  #touchui{position:fixed;inset:0;z-index:6;display:none}
+  #joy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid rgba(255,255,255,.18);background:rgba(255,255,255,.04);display:none;pointer-events:none}
+  #knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.22)}
+  .tbtn{position:absolute;width:64px;height:64px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(20,20,20,.35);color:#ddd;font-size:11px;letter-spacing:.08em;display:flex;align-items:center;justify-content:center;padding:0}
+  .tbtn.on{background:rgba(200,180,90,.35);border-color:#d8c87a}
+  #bTorch{right:calc(max(18px,env(safe-area-inset-right)) + 84px);bottom:28px}
+  #bRun{right:max(18px,env(safe-area-inset-right));bottom:96px}
+  #bTake{right:calc(max(18px,env(safe-area-inset-right)) + 40px);bottom:190px;width:84px;height:84px;font-size:14px;background:rgba(120,20,20,.55);border-color:#e88;display:none}
+  #bPause{right:max(14px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));width:44px;height:44px;font-size:16px}
+  #takeKey{position:absolute;top:62%;width:100%;text-align:center;letter-spacing:.15em;display:none;text-shadow:0 0 6px #000}
+  #rotate{position:fixed;inset:0;z-index:50;background:#000;display:none;align-items:center;justify-content:center;text-align:center;font-size:20px;padding:30px}
+  #rotate div{font-size:60px;margin-bottom:10px;animation:rot 2s infinite}
+  @keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+  #err{position:fixed;left:0;right:0;bottom:0;background:#400;color:#fff;font:12px monospace;padding:6px;z-index:99;display:none;white-space:pre-wrap}
+  #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:30;background:#000;letter-spacing:.3em;color:#777}
+  label{font-size:13px;opacity:.7}
+  input[type=range]{width:160px;vertical-align:middle}
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="static" width="160" height="100"></canvas>
+<div id="vignette"></div>
+<div id="red"></div>
+
+<div id="hud">
+  <div id="pages"></div>
+  <div class="bar" id="batt"><i></i></div>
+  <div class="bar" id="stam"><i></i></div>
+  <div id="toast"></div>
+  <div id="takeKey"></div>
+  <div id="note"></div>
+  <div id="fps"></div>
+</div>
+
+<div id="touchui">
+  <div id="joy"><div id="knob"></div></div>
+  <button class="tbtn on" id="bTorch"></button>
+  <button class="tbtn" id="bRun"></button>
+  <button class="tbtn" id="bTake"></button>
+  <button class="tbtn" id="bPause">II</button>
+</div>
+
+<div class="screen on" id="menu">
+  <h1 data-t="title"></h1>
+  <div class="tag" data-t="tagline"></div>
+  <div class="legend" data-t="legend"></div>
+  <div class="row"><button id="lms">BAHASA MELAYU</button><button id="len">ENGLISH</button></div>
+  <div class="row"><button class="big" id="start" data-t="start"></button></div>
+  <div class="how"><b data-t="howTitle"></b><br><span id="howtext"></span></div>
+  <div class="row"><label><span data-t="sens"></span> <input type="range" id="sens" min="0.3" max="2.5" step="0.1" value="1"></label></div>
+  <div class="small" data-t="warn"></div>
+  <div class="small" data-t="credit"></div>
+</div>
+
+<div class="screen" id="pause">
+  <h1 data-t="paused"></h1>
+  <div class="row"><button class="big" id="resume" data-t="resume"></button></div>
+  <div class="row"><button id="toMenu" data-t="menu"></button></div>
+</div>
+
+<div class="screen" id="over">
+  <h1 data-t="over"></h1>
+  <div class="tag" id="overSub"></div>
+  <div class="row"><button class="big" id="retry" data-t="retry"></button></div>
+  <div class="row"><button id="overMenu" data-t="menu"></button></div>
+</div>
+
+<div class="screen" id="win" style="background:rgba(40,30,30,.6)">
+  <h1 data-t="win" style="text-shadow:0 0 20px #f8c070"></h1>
+  <div class="tag" id="winSub"></div>
+  <div class="row"><button class="big" id="again" data-t="again"></button></div>
+</div>
+
+<div id="rotate"><div>📱</div><span data-t="rotate"></span></div>
+<div id="loading">. . .</div>
+<div id="err"></div>
+<div id="fade"></div>
+<script>
+  window.addEventListener('error', e => { const d = document.getElementById('err'); d.style.display = 'block'; d.textContent += (e.message || e) + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno + '\n'; });
+  window.addEventListener('unhandledrejection', e => { const d = document.getElementById('err'); d.style.display = 'block'; d.textContent += 'Promise: ' + (e.reason && e.reason.message || e.reason) + '\n'; });
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
